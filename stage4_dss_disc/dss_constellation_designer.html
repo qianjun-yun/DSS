@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DSS Walker Constellation Designer (M8)</title>
+<style>
+  :root{--bg:#0a0e14;--panel:#121822;--panel2:#0e131c;--ink:#d7e0ea;--muted:#8295a8;
+    --line:#1e2a38;--accent:#4db4e6;--good:#37c46a;--warn:#e0a33a;--bad:#d8504a;--rv:#e0563f;}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  header{padding:14px 20px;border-bottom:1px solid var(--line)}
+  h1{font-size:15px;margin:0;font-weight:650}
+  .sub{color:var(--muted);font-size:11px;margin-top:3px}
+  .wrap{display:grid;grid-template-columns:300px 1fr;gap:14px;padding:14px 20px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px}
+  .panel h2{font-size:11px;text-transform:uppercase;letter-spacing:.7px;
+    color:var(--muted);margin:0 0 10px;font-weight:600}
+  canvas{display:block;width:100%;background:var(--panel2);border-radius:6px}
+  .ctrl{margin-bottom:14px}
+  .ctrl label{display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px}
+  .ctrl label .val{color:var(--accent);font-weight:700;font-variant-numeric:tabular-nums}
+  input[type=range]{width:100%;accent-color:var(--accent)}
+  .seg{display:flex;gap:6px;margin-top:4px}
+  .seg button{flex:1;background:#1b2735;color:var(--ink);border:1px solid var(--line);
+    border-radius:6px;padding:6px;cursor:pointer;font-size:12px}
+  .seg button.active{background:var(--accent);color:#06121b;border-color:var(--accent);font-weight:700}
+  .notation{font-size:15px;font-weight:700;color:var(--accent);text-align:center;
+    padding:8px;background:var(--panel2);border-radius:6px;margin-bottom:12px;font-variant-numeric:tabular-nums}
+  .metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .metric{background:var(--panel2);border-radius:6px;padding:8px;text-align:center}
+  .metric .v{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
+  .metric .k{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+  .views{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .controls2{padding:10px 20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+    border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--panel2)}
+  button.play{background:#1b2735;color:var(--ink);border:1px solid var(--line);
+    border-radius:6px;padding:6px 14px;cursor:pointer}
+  input[type=range].scrub{flex:1;min-width:180px;accent-color:var(--accent)}
+  .tline{font-variant-numeric:tabular-nums;color:var(--muted);min-width:120px}
+  .legend{display:flex;gap:14px;font-size:11px;color:var(--muted);margin-top:6px;flex-wrap:wrap}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:middle}
+  .foot{padding:10px 20px;color:var(--muted);font-size:11px;border-top:1px solid var(--line)}
+  .gate{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:12px}
+  .gate input{accent-color:var(--accent)}
+</style></head><body>
+<header><h1>DSS Walker Constellation Designer — M8</h1>
+  <div class="sub">Adjust orbital parameters live; coverage &amp; custody of the engagement recompute instantly. Walker i:t/p/f notation.</div></header>
+<div class="controls2">
+  <button class="play" id="play">▶ Play</button><button class="play" id="reset">⟲ Reset</button>
+  <input type="range" class="scrub" id="scrub" min="0" value="0" step="1">
+  <span class="tline" id="tlabel">t = 0 s</span>
+</div>
+<div class="wrap">
+  <div class="panel">
+    <h2>Constellation parameters</h2>
+    <div class="notation" id="notation">—</div>
+    <div class="ctrl"><label>Altitude <span class="val" id="alt-v">1000 km</span></label>
+      <input type="range" id="alt" min="400" max="2000" step="50" value="1000"></div>
+    <div class="ctrl"><label>Inclination <span class="val" id="inc-v">81°</span></label>
+      <input type="range" id="inc" min="0" max="90" step="1" value="81"></div>
+    <div class="ctrl"><label>Total sats t <span class="val" id="t-v">24</span></label>
+      <input type="range" id="t" min="3" max="96" step="1" value="24"></div>
+    <div class="ctrl"><label>Planes p <span class="val" id="p-v">4</span></label>
+      <input type="range" id="p" min="1" max="12" step="1" value="4"></div>
+    <div class="ctrl"><label>Phasing f <span class="val" id="f-v">1</span></label>
+      <input type="range" id="f" min="0" max="11" step="1" value="1"></div>
+    <div class="ctrl"><label>Constellation type</label>
+      <div class="seg"><button id="delta" class="active">Delta</button><button id="star">Star</button></div></div>
+    <div class="gate"><input type="checkbox" id="rrdigate">
+      <label for="rrdigate" style="margin:0">RRDI range gate (&lt; <span id="gate-v">2000</span> km)</label></div>
+    <div class="ctrl" style="margin-top:6px"><input type="range" id="gate" min="500" max="6000" step="100" value="2000"></div>
+  </div>
+  <div>
+    <div class="panel" style="margin-bottom:14px">
+      <h2>Coverage of engagement <span class="sub" id="eng-sub"></span></h2>
+      <div class="metrics">
+        <div class="metric"><div class="v" id="m-cov">—</div><div class="k">covered</div></div>
+        <div class="metric"><div class="v" id="m-mean">—</div><div class="k">mean custody</div></div>
+        <div class="metric"><div class="v" id="m-max">—</div><div class="k">max custody</div></div>
+        <div class="metric"><div class="v" id="m-now">—</div><div class="k">custody now</div></div>
+      </div>
+    </div>
+    <div class="views">
+      <div class="panel"><h2>Constellation &amp; engagement (ECI, equatorial view)</h2>
+        <canvas id="geo" height="300"></canvas>
+        <div class="legend"><span><span class="dot" style="background:#4db4e6"></span>sat (idle)</span>
+          <span><span class="dot" style="background:#37c46a"></span>sat (in view)</span>
+          <span><span class="dot" style="background:#e0563f"></span>target</span></div></div>
+      <div class="panel"><h2>Custody over engagement</h2>
+        <canvas id="cov" height="300"></canvas>
+        <div class="legend"><span><span class="dot" style="background:#37c46a"></span>sats in view vs time</span>
+          <span>red line = gaps · vertical = now</span></div></div>
+    </div>
+  </div>
+  </div>
+  <div class="wrap" style="padding-top:0">
+    <div class="panel">
+      <h2>Ground-region access (ICBM deployment/launch area)</h2>
+      <div class="sub" style="margin-bottom:8px">Define a lat/lon box; region continuity &amp; dwell recompute live (10&deg; elevation mask, one-period window). Use the optimizer for the best Walker params for this region's latitude.</div>
+      <div class="ctrl"><label>Region lat center <span class="val" id="rlat-v">43&deg;</span></label>
+        <input type="range" id="rlat" min="0" max="80" step="1" value="43"></div>
+      <div class="ctrl"><label>Region lon center <span class="val" id="rlon-v">103&deg;</span></label>
+        <input type="range" id="rlon" min="-180" max="180" step="2" value="103"></div>
+      <div class="ctrl"><label>Region half-size <span class="val" id="rsize-v">5&deg;</span></label>
+        <input type="range" id="rsize" min="1" max="15" step="1" value="5"></div>
+      <div class="metrics">
+        <div class="metric"><div class="v" id="rm-cov">&mdash;</div><div class="k">region continuity</div></div>
+        <div class="metric"><div class="v" id="rm-nview">&mdash;</div><div class="k">mean N in view</div></div>
+        <div class="metric"><div class="v" id="rm-gap">&mdash;</div><div class="k">worst gap (min)</div></div>
+        <div class="metric"><div class="v" id="rm-best">&mdash;</div><div class="k">optimal inclination</div></div>
+      </div>
+      <button class="play" id="optimize" style="margin-top:10px;width:100%">Optimize Walker params for this region's latitude</button>
+      <div class="sub" id="opt-note" style="margin-top:8px"></div>
+    </div>
+    <div class="panel">
+      <h2>Stereo-RRDI feasibility vs constellation size</h2>
+      <div class="sub" style="margin-bottom:8px">Separating a slender tri-axial RV from a slender axisymmetric replica needs &ge;3 simultaneously-illuminating satellites with wide 3-D angular diversity. RRDI custody (&ge;1 sat in range) is far easier than stereo-feasible geometry.</div>
+      <canvas id="stereo" height="200"></canvas>
+      <div class="legend"><span><span class="dot" style="background:#4db4e6"></span>RRDI coverage (&ge;1 sat in range)</span>
+        <span><span class="dot" style="background:#c87bff"></span>stereo-feasible (&ge;3 sat, good diversity)</span></div>
+      <div class="sub" id="stereo-note" style="margin-top:6px"></div>
+    </div>
+  </div>
+</div>
+<div class="foot" id="foot"></div>
+<script>
+const RS={"regions":{"mid-lat (40-46N)":{"box":{"lat":[40,46],"lon":[98,108]},"top":[{"notation":"Delta 63:24/4/2","inc":63,"alt_km":1200.0,"cov":1.0,"nview":1.37,"gap_min":0.0,"score":1.264},{"notation":"Delta 53:24/4/2","inc":53,"alt_km":1200.0,"cov":0.996,"nview":1.49,"gap_min":4.0,"score":1.259},{"notation":"Delta 53:24/6/0","inc":53,"alt_km":1200.0,"cov":0.996,"nview":1.3,"gap_min":4.0,"score":1.246},{"notation":"Delta 53:24/4/2","inc":53,"alt_km":1000.0,"cov":0.992,"nview":1.31,"gap_min":4.0,"score":1.243},{"notation":"Delta 53:24/3/1","inc":53,"alt_km":1200.0,"cov":0.992,"nview":1.23,"gap_min":4.0,"score":1.237},{"notation":"Delta 53:24/3/0","inc":53,"alt_km":1200.0,"cov":0.992,"nview":1.23,"gap_min":4.0,"score":1.237}]},"high-lat (55-62N)":{"box":{"lat":[55,62],"lon":[30,50]},"top":[{"notation":"Delta 70:24/6/2","inc":70,"alt_km":1200.0,"cov":1.0,"nview":1.66,"gap_min":0.0,"score":1.279},{"notation":"Delta 70:24/6/0","inc":70,"alt_km":1200.0,"cov":1.0,"nview":1.65,"gap_min":0.0,"score":1.279},{"notation":"Delta 63:24/3/2","inc":63,"alt_km":1200.0,"cov":1.0,"nview":1.6,"gap_min":0.0,"score":1.276},{"notation":"Delta 63:24/3/0","inc":63,"alt_km":1200.0,"cov":1.0,"nview":1.59,"gap_min":0.0,"score":1.276},{"notation":"Delta 63:24/3/1","inc":63,"alt_km":1200.0,"cov":1.0,"nview":1.58,"gap_min":0.0,"score":1.276},{"notation":"Delta 63:24/4/0","inc":63,"alt_km":1200.0,"cov":1.0,"nview":1.53,"gap_min":0.0,"score":1.273}]}},"stereo_vs_size":[{"config":"24/4/1","n_sat":24,"rrdi_cov":0.695,"stereo_feas":0.0,"mean_angle":127.1,"max_div":0.0},{"config":"48/6/1","n_sat":48,"rrdi_cov":1.0,"stereo_feas":0.13,"mean_angle":86.5,"max_div":0.594},{"config":"66/6/1","n_sat":66,"rrdi_cov":0.988,"stereo_feas":0.323,"mean_angle":101.3,"max_div":0.627},{"config":"96/8/1","n_sat":96,"rrdi_cov":0.995,"stereo_feas":0.527,"mean_angle":114.5,"max_div":0.546}]};
+const ENG={"range_km":11237.967826166041,"apogee_km":1541.1473057871628,"tof_s":2167.477724173496,"t":[0.0,14.322232705321536,28.79655738161585,43.423431893466166,58.203237606877316,73.13627633424622,88.22276728357846,103.4628440197277,118.85655144582478,134.40384281346476,150.10457677059583,165.9585144564051,181.96531665284934,198.12454100277728,214.4356393049027,230.8979548961269,247.5107201319505,264.2730539758857,281.183959708955,298.242322770441,315.44690874112615,332.79636148025855,350.2892014274365,367.9238240805087,385.6984986604081,403.61136697363617,421.6604424827988,439.84360959528135,458.1586231796943,476.60310831926876,495.17456031080695,513.8703449171855,532.6876988807263,551.6237307039974,570.6754217037873,589.8396273431405,609.1130788453931,628.4923850931797,647.9740348143345,667.5543990555408,687.2297339434688,706.9961837319763,726.8497841327836,746.7864659258248,766.8020588442805,786.892295728056,807.0528169382875,827.2791750242291,847.5668396326975,867.911202649102,888.3075835579627,908.7512350097243,929.2373485796869,949.7610607038637,970.3174587757152,990.9015873868603,1011.5084546941307,1032.1330388946776,1052.7702947902737,1073.415160421486,1094.0625637520097,1114.7074293832225,1135.3446852788195,1155.9692694793655,1176.576136786635,1197.160265397781,1217.7166634696325,1238.2403755938092,1258.7264891637717,1279.1701406155335,1299.5665215243937,1319.910884540799,1340.1985491492671,1360.4249072352086,1380.5854284454401,1400.6756653292157,1420.6912582476714,1440.6279400407125,1460.4815404415199,1480.2479902300272,1499.9233251179548,1519.5036893591616,1538.9853390803166,1558.364645328103,1577.6380968303556,1596.802302469709,1615.8539934694988,1634.7900252927698,1653.6073792563107,1672.303163862689,1690.874615854227,1709.3191009938016,1727.6341145782148,1745.8172816906972,1763.8663571998597,1781.7792255130873,1799.553900092988,1817.18852274606,1834.6813626932371,1852.0308154323695,1869.2354014030543,1886.293764464541,1903.20467019761,1919.9670040415456,1936.5797692773685,1953.0420848685935,1969.3531831707182,1985.5124075206468,2001.5192097170902,2017.3731474029,2033.073881360031,2048.621172727671,2064.014880153769,2079.254956889918,2094.34144783925,2109.274486566618,2124.05429228003,2138.68116679188,2153.155491468174,2167.477724173496],"pos_eci_km":[[-875.0383974626723,4962.58935499747,4228.344958420583],[-864.6786556836802,4927.195223933667,4325.29283266261],[-853.9605494995158,4890.010047044406,4422.027884876091],[-842.8829247066146,4851.021105357433,4518.505687257322],[-831.4448558022369,4810.216642028687,4614.680809457868],[-819.6456554655318,4767.585912079213,4710.506839018186],[-807.4848839928301,4723.11923234669,4805.93640456419],[-794.9623586596001,4676.808031528369,4900.921201842482],[-782.0781629801746,4628.644900184923,4995.41202266424],[-768.8326558351072,4578.623640567454,5089.358786821041],[-755.2264804348148,4526.7393161228665,5182.710577028763],[-741.2605730870409,4472.988300526062,5275.415676947524],[-726.9361717346425,4417.368326080936,5367.421612317014],[-712.2548242292531,4359.878531326005,5458.675195236997],[-697.2183963055443,4300.519507674825,5549.122571612739],[-681.8290792200978,4239.29334491611,5638.70927177409],[-666.0893970183196,4176.203675393815,5727.380264265533],[-650.002213392403,4111.255716683421,5815.080012792238],[-633.5707380930544,4044.456312577179,5901.752536294407],[-616.7985328576096,3975.813972188509,5987.34147210877],[-599.6895168172307,3905.3389069839,6071.790142162195],[-582.2479713461358,3833.043065549567,6155.04162212801],[-564.4785443162946,3758.9401659002174,6237.038813460787],[-546.3862537216676,3683.045725137995,6317.724518210266],[-527.976490636992,3605.3770862717142,6397.041516499648],[-509.25502147719203,3525.9534420094174,6474.932646537945],[-490.22798952487256,3444.795855341411,6551.340887020328],[-470.90191569488684,3361.9272767361012,6626.209441754878],[-451.28369850680895,3277.37255777739,6699.481826338445],[-431.38061323816,3191.158461079939,6771.1019566890645],[-411.20031023351834,3103.3136663273285,6841.014239227338],[-390.75081234714884,3013.8687722881714,6909.163662484571],[-370.0405114994953,2922.856294676248,6975.495889901479],[-349.0781643308343,2830.31065973313,7039.957353567916],[-327.8728869385358,2736.2681934251527,7102.49534864145],[-306.43414868769275,2640.767106161067,7163.058128171075],[-284.77176508842786,2543.8474729523305,7221.594998041612],[-262.8958897368502,2445.5512089545355,7278.05641174498],[-240.81700532046156,2345.9220403458694,7332.394064676165],[-218.54591369278006,2245.0054705168895,7384.560987644952],[-196.09372502597432,2142.848741564785,7434.511639288992],[-173.4718460544605,2039.5007911050513,7482.201997069888],[-150.69196742659224,1935.0122044336201,7527.589646531718],[-127.76605018577564,1829.4351620930474,7570.633868500837],[-104.70631140656667,1722.823382917197,7611.295723906926],[-81.52520901548283,1615.2320626498429,7649.538135908196],[-58.23542583038202,1506.717808253554,7685.325969008429],[-34.84985285628614,1397.3385680460085,7718.62610486009],[-11.381571879456205,1287.1535578214935,7749.407514456167],[12.156162594742856,1176.2231831352624,7777.641326423629],[35.74994201104219,1064.6089579480238,7803.300891143458],[59.3862229880242,952.3734198465189,7826.3618404358285],[83.0513470407931,839.5800420739403,7846.802142564676],[106.73156074403131,726.2931426208362,7864.602152332662],[130.4130362743265,612.5777906427512,7879.744656056377],[154.08189226837632,498.49971048520626,7892.214911231319],[177.72421493170003,384.1251836096964,7902.000680717614],[201.32607933091245,269.5209487256563,7909.092261299725],[224.87357080131912,154.7541004433876,7913.4825064967845],[248.35280640075445,39.89198677096508,7915.166843524529],[271.7499563400435,-74.99789421531842,7914.143284334582],[295.0512653203999,-189.84799819298658,7910.412430682395],[318.2430737082937,-304.5908385709212,7903.977473200901],[341.3118384790364,-419.1590902847942,7894.844184482909],[364.24415386133666,-533.4856930736084,7883.020906201153],[387.0267716165109,-647.5039539034801,7868.5185303206545],[409.6466208878255,-761.147648209552,7851.350474483526],[432.0908275575647,-874.3511196333749,7831.532651670949],[454.34673305190114,-987.0493779414452,7809.083434271368],[476.4019125364208,-1099.178194820471,7784.0236127069975],[498.2441924482278,-1210.6741972565567,7756.376348792999],[519.8616673139086,-1321.4749582185132,7726.167124024671],[541.2427158062076,-1431.519084379975,7693.423683007666],[562.3760159960889,-1540.746300630783,7658.175972264563],[583.2505597608042,-1649.0975311448246,7620.45607466782],[603.8556663127988,-1756.5149767897392,7580.298139764273],[624.1809948184659,-1862.9421886822488,7537.738310269843],[644.2165560802079,-1968.3241377128988,7492.814645024552],[663.9527232596125,-2072.607279883643,7445.567038708185],[683.3802416240462,-2175.739617322542,7396.037138624633],[702.4902373034045,-2277.6707548606364,7344.268258869384],[721.2742250481695,-2378.3519520768714,7290.305292198921],[739.7241149843107,-2477.7361707382074,7234.194619923355],[757.832218364814,-2575.778117582621,7175.984020144414],[775.591252321801,-2672.4342824134105,7115.722574659961],[792.9943436272167,-2767.6629714933424,7053.460574853516],[810.0350314739391,-2861.424336246772,6989.249426883139],[826.7072692928388,-2953.6803972969046,6923.141556478112],[843.0054256248169,-3044.395063883599,6855.190313644785],[858.9242840701113,-3133.5341487244987,6785.449877574325],[874.4590423402301,-3221.0653783988932,6713.975162035357],[889.6053104406549,-3306.958399349013,6640.82172152364],[904.3591080150511,-3391.1847796082106,6566.045658428873],[918.7168608840186,-3473.718006378641,6489.7035314660925],[932.6753968134567,-3554.533479593297,6411.852265605463],[946.231940549447,-3633.608501608458,6332.5490637200255],[959.3841081580819,-3710.9222631824414,6251.851320156215],[972.129900709904,-3786.455825904999,6169.816536416912],[984.4676973497355,-3860.1921012496805,6086.502239131028],[996.3962477933724,-3932.1158264273035,6001.96590046827],[1007.9146642932018,-4002.213537224117,5916.264861141786],[1019.022413115106,-4070.4735380121865,5829.456256125631],[1029.7193055690948,-4136.885869122432,5741.596943198501],[1040.0054886359837,-4201.442271772564,5652.743434409613],[1049.8814352321276,-4264.136150743074,5562.951830547536],[1059.3479341536872,-4324.9625349942235,5472.2777586779375],[1068.4060797412594,-4383.918036415937,5380.776312801882],[1077.0572613048284,-4441.000806900681,5288.501997672413],[1085.3031523480263,-4496.210493926472,5195.5086757938325],[1093.1456996295938,-4549.548194834081,5101.849517615308],[1100.5871120986571,-4601.016409978,5007.576954918382],[1107.6298497391501,-4650.618994926295,4912.742637386404],[1114.2766123572558,-4698.361111879071,4817.397392333243],[1120.5303283442574,-4744.249180469573,4721.591187558485],[1126.3941434456237,-4788.290828105769,4625.373097287003],[1131.8714095655512,-4830.494840003761,4528.791271142175],[1136.9656736345385,-4870.87110905755,4431.892906094102],[1141.680666565878,-4909.4305856825495,4334.724221317067],[1146.0202923253034,-4946.185227763175,4237.330435883916],[1149.9886171362975,-4981.14795082727,4139.755749219419]]};
+const RE=6378.137, MU=398600.441800; // km, km^3/s^2
+// ---- orbital mechanics in JS (mirrors satellite_orbit.py) ----
+function circularState(altKm, incDeg, raanDeg, phaseDeg, ts){
+  const a=RE+altKm, n=Math.sqrt(MU/(a*a*a)), i=incDeg*Math.PI/180,
+        Om=raanDeg*Math.PI/180, u0=phaseDeg*Math.PI/180, vc=Math.sqrt(MU/a);
+  const cosO=Math.cos(Om),sinO=Math.sin(Om),cosi=Math.cos(i),sini=Math.sin(i);
+  return ts.map(t=>{const u=u0+n*t,cu=Math.cos(u),su=Math.sin(u);
+    const xp=a*cu,yp=a*su; const x1=xp,y1=yp*cosi,z1=yp*sini;
+    return [cosO*x1-sinO*y1, sinO*x1+cosO*y1, z1];});
+}
+function buildWalker(altKm,incDeg,t,p,f,kind){
+  const s=Math.floor(t/p), raanSpan=kind==='delta'?360:180, sats=[];
+  for(let j=0;j<p;j++){const raan=j*raanSpan/p;
+    for(let k=0;k<s;k++){const u=(k*360/s + f*j*360/t)%360;
+      sats.push({raan:raan%360,phase:u,plane:j});}}
+  return sats;
+}
+function occulted(rs,rt){ // both [x,y,z] km
+  const d=[rt[0]-rs[0],rt[1]-rs[1],rt[2]-rs[2]];
+  const L=Math.hypot(...d); const dh=d.map(x=>x/L);
+  const sstar=-(rs[0]*dh[0]+rs[1]*dh[1]+rs[2]*dh[2]);
+  const sc=Math.max(0,Math.min(L,sstar));
+  const c=[rs[0]+sc*dh[0],rs[1]+sc*dh[1],rs[2]+sc*dh[2]];
+  const dc=Math.hypot(...c);
+  return dc<RE && sstar>0 && sstar<L;
+}
+// ---- state ----
+let P={alt:1000,inc:81,t:24,p:4,f:1,kind:'delta',gate:false,gateR:2000};
+let idx=0,playing=false;
+const tArr=ENG.t, tgt=ENG.pos_eci_km, NT=tArr.length;
+const scrub=document.getElementById('scrub'); scrub.max=NT-1;
+document.getElementById('eng-sub').textContent=
+  `(${ENG.range_km.toFixed(0)} km, apogee ${ENG.apogee_km.toFixed(0)} km, ${(ENG.tof_s/60).toFixed(1)} min)`;
+// ---- compute coverage for current params ----
+let SATS=[], SATPOS=[], COV=[];
+function recompute(){
+  // adjust p so t divisible (snap p to a divisor-ish): if not divisible, reduce s
+  let p=P.p; if(P.t%p!==0){ /* allow: use floor, drop remainder sats */ }
+  SATS=buildWalker(P.alt,P.inc,P.t,p,P.f,P.kind);
+  // satellite positions over engagement times
+  SATPOS=SATS.map(s=>circularState(P.alt,P.inc,s.raan,s.phase,tArr));
+  // coverage per time
+  COV=[];
+  for(let k=0;k<NT;k++){let cust=0,best=Infinity,bi=-1,vis=[];
+    for(let i=0;i<SATS.length;i++){const rs=SATPOS[i][k],rt=tgt[k];
+      const d=Math.hypot(rt[0]-rs[0],rt[1]-rs[1],rt[2]-rs[2]);
+      let v=!occulted(rs,rt);
+      if(P.gate && d>P.gateR) v=false;
+      vis.push(v); if(v){cust++; if(d<best){best=d;bi=i;}}}
+    COV.push({cust,best:isFinite(best)?best:null,bi,vis});}
+  updateMetrics(); draw();
+}
+function updateMetrics(){
+  const covered=COV.filter(c=>c.cust>0).length/NT;
+  const mean=COV.reduce((a,c)=>a+c.cust,0)/NT;
+  const mx=Math.max(...COV.map(c=>c.cust));
+  document.getElementById('m-cov').textContent=(covered*100).toFixed(0)+'%';
+  document.getElementById('m-mean').textContent=mean.toFixed(1);
+  document.getElementById('m-max').textContent=mx;
+  const s=Math.floor(P.t/P.p);
+  document.getElementById('notation').textContent=
+    `${P.kind==='delta'?'Delta':'Star'} ${P.inc}:${s*P.p}/${P.p}/${P.f}`;
+}
+// ---- drawing ----
+const geoC=document.getElementById('geo'),gx=geoC.getContext('2d');
+const covC=document.getElementById('cov'),cxx=covC.getContext('2d');
+function fit(c){c.width=c.getBoundingClientRect().width*devicePixelRatio;c.height=c.height*devicePixelRatio}
+function drawGeo(){fit(geoC);const W=geoC.width,H=geoC.height,pad=14*devicePixelRatio;gx.clearRect(0,0,W,H);
+  // equatorial view: project ECI X-Y plane (top-down on equator)
+  const scale=Math.min(W,H)/2-pad; const s=scale/(RE+P.alt+500);
+  const cx=W/2,cy=H/2,X=x=>cx+s*x,Y=y=>cy-s*y;
+  // Earth
+  gx.fillStyle='#1a2632';gx.strokeStyle='#2a3a4a';gx.lineWidth=1.2*devicePixelRatio;
+  gx.beginPath();gx.arc(cx,cy,s*RE,0,7);gx.fill();gx.stroke();
+  // orbit altitude ring
+  gx.strokeStyle='#243246';gx.setLineDash([3,4]);
+  gx.beginPath();gx.arc(cx,cy,s*(RE+P.alt),0,7);gx.stroke();gx.setLineDash([]);
+  // target path (projected X-Y)
+  gx.strokeStyle='rgba(224,86,63,.4)';gx.lineWidth=1.4*devicePixelRatio;gx.beginPath();
+  tgt.forEach((p,i)=>{i?gx.lineTo(X(p[0]),Y(p[1])):gx.moveTo(X(p[0]),Y(p[1]))});gx.stroke();
+  // satellites now
+  const c=COV[idx];
+  for(let i=0;i<SATS.length;i++){const rs=SATPOS[i][idx];
+    gx.fillStyle=c.vis[i]?'#37c46a':'#4db4e6';
+    gx.globalAlpha=c.vis[i]?1:0.5;
+    gx.beginPath();gx.arc(X(rs[0]),Y(rs[1]),(c.vis[i]?3.5:2.5)*devicePixelRatio,0,7);gx.fill();}
+  gx.globalAlpha=1;
+  // best LOS
+  if(c.bi>=0){const rs=SATPOS[c.bi][idx],rt=tgt[idx];
+    gx.strokeStyle='rgba(55,196,106,.7)';gx.lineWidth=1.2*devicePixelRatio;
+    gx.beginPath();gx.moveTo(X(rs[0]),Y(rs[1]));gx.lineTo(X(rt[0]),Y(rt[1]));gx.stroke();}
+  // target
+  const rt=tgt[idx];gx.fillStyle='#e0563f';
+  gx.beginPath();gx.arc(X(rt[0]),Y(rt[1]),5*devicePixelRatio,0,7);gx.fill();
+}
+function drawCov(){fit(covC);const W=covC.width,H=covC.height,pad=24*devicePixelRatio;cxx.clearRect(0,0,W,H);
+  const mx=Math.max(2,...COV.map(c=>c.cust));
+  const X=i=>pad+(W-2*pad)*i/(NT-1),Y=v=>H-pad-(H-2*pad)*v/mx;
+  // gaps (cust=0) red band
+  for(let i=0;i<NT;i++){if(COV[i].cust===0){cxx.fillStyle='rgba(216,80,74,.25)';
+    cxx.fillRect(X(i),pad*0.3,(W-2*pad)/(NT-1)+1,H-pad-pad*0.3);}}
+  // custody line
+  cxx.strokeStyle='#37c46a';cxx.lineWidth=1.8*devicePixelRatio;cxx.beginPath();
+  COV.forEach((c,i)=>{i?cxx.lineTo(X(i),Y(c.cust)):cxx.moveTo(X(i),Y(c.cust))});cxx.stroke();
+  // axis labels
+  cxx.fillStyle='#8295a8';cxx.font=`${10*devicePixelRatio}px sans-serif`;
+  cxx.fillText('0',pad*0.3,H-pad+12*devicePixelRatio);
+  cxx.fillText(mx.toFixed(0),pad*0.3,Y(mx)+4*devicePixelRatio);
+  // now line
+  cxx.strokeStyle='#fff';cxx.lineWidth=1*devicePixelRatio;cxx.setLineDash([4,4]);
+  cxx.beginPath();cxx.moveTo(X(idx),pad*0.3);cxx.lineTo(X(idx),H-pad);cxx.stroke();cxx.setLineDash([]);
+}
+function draw(){drawGeo();drawCov();
+  document.getElementById('m-now').textContent=COV[idx]?COV[idx].cust:'—';
+  document.getElementById('tlabel').textContent=`t = ${tArr[idx].toFixed(0)} s`;
+  scrub.value=idx;}
+// ---- controls ----
+function bind(id,key,fmt){const el=document.getElementById(id),v=document.getElementById(id+'-v');
+  el.oninput=()=>{P[key]=+el.value; if(v)v.textContent=fmt(+el.value); 
+    if(key==='p'&&P.t%P.p!==0){/* snap t down to multiple of p */ P.t=Math.floor(P.t/P.p)*P.p||P.p;
+      document.getElementById('t').value=P.t;document.getElementById('t-v').textContent=P.t;}
+    if(key==='t'&&P.t%P.p!==0){P.t=Math.floor(P.t/P.p)*P.p||P.p;el.value=P.t;v.textContent=P.t;}
+    if(P.f>=P.p){P.f=P.p-1;document.getElementById('f').value=P.f;document.getElementById('f-v').textContent=P.f;}
+    document.getElementById('f').max=Math.max(0,P.p-1);
+    recompute();};}
+bind('alt','alt',v=>v+' km');bind('inc','inc',v=>v+'°');
+bind('t','t',v=>v);bind('p','p',v=>v);bind('f','f',v=>v);
+document.getElementById('gate').oninput=function(){P.gateR=+this.value;
+  document.getElementById('gate-v').textContent=this.value;if(P.gate)recompute();};
+document.getElementById('rrdigate').onchange=function(){P.gate=this.checked;recompute();};
+document.getElementById('delta').onclick=()=>{P.kind='delta';
+  document.getElementById('delta').classList.add('active');document.getElementById('star').classList.remove('active');recompute();};
+document.getElementById('star').onclick=()=>{P.kind='star';
+  document.getElementById('star').classList.add('active');document.getElementById('delta').classList.remove('active');recompute();};
+function step(){if(!playing)return;idx=Math.min(NT-1,idx+1);draw();
+  if(idx>=NT-1){playing=false;document.getElementById('play').textContent='▶ Play';return;}
+  requestAnimationFrame(()=>setTimeout(step,60));}
+document.getElementById('play').onclick=()=>{playing=!playing;
+  document.getElementById('play').textContent=playing?'⏸ Pause':'▶ Play';
+  if(playing){if(idx>=NT-1)idx=0;step();}};
+document.getElementById('reset').onclick=()=>{playing=false;idx=0;
+  document.getElementById('play').textContent='▶ Play';draw();};
+scrub.oninput=()=>{idx=+scrub.value;draw();};
+document.getElementById('foot').innerHTML='M8 Walker constellation designer. Walker i:t/p/f notation: t satellites in p equally-spaced planes, phasing f. Delta spreads RAAN over 360°, Star over 180° (near-polar). Adjust altitude, inclination, t, p, f, and type to see coverage and custody (number of satellites simultaneously holding the target) recompute live. The RRDI range gate shows the much sparser coverage available for active discrimination vs passive custody. Equatorial top-down view (ECI X-Y). Canonical/survey-anchored physics; not fielded values.';
+window.addEventListener('resize',()=>{draw();});
+recompute();
+
+// ---- ground-region coverage (live, mirrors region_optimize.py) ----
+const OMEGA_E=7.2921159e-5;
+function latlonECI(lat,lon,t){const la=lat*Math.PI/180,lo=lon*Math.PI/180,r=RE;
+  const x=r*Math.cos(la)*Math.cos(lo),y=r*Math.cos(la)*Math.sin(lo),z=r*Math.sin(la);
+  const th=OMEGA_E*t,c=Math.cos(th),s=Math.sin(th);
+  return [c*x-s*y, s*x+c*y, z];}
+function elevDeg(sat,g){const up=[g[0]/RE,g[1]/RE,g[2]/RE];
+  const los=[sat[0]-g[0],sat[1]-g[1],sat[2]-g[2]];const rng=Math.hypot(...los);
+  if(rng<=0)return 90;const lu=los.map(x=>x/rng);
+  const se=lu[0]*up[0]+lu[1]*up[1]+lu[2]*up[2];return Math.asin(Math.max(-1,Math.min(1,se)))*180/Math.PI;}
+let RP={lat:43,lon:103,size:5};
+function regionCoverage(){
+  // sample a 3x3 grid over the region box, over ~one period
+  const period=2*Math.PI*Math.sqrt(Math.pow(RE+P.alt,3)/MU);
+  const dt=180, nT=Math.max(8,Math.floor(period/dt));
+  const lats=[RP.lat-RP.size,RP.lat,RP.lat+RP.size], lons=[RP.lon-RP.size,RP.lon,RP.lon+RP.size];
+  let covSum=0,nvSum=0,worstGap=0,np=0;
+  for(const la of lats)for(const lo of lons){np++;let cov=0,nvAcc=0,gap=0,mg=0;
+    for(let k=0;k<nT;k++){const t=k*dt;let cnt=0;
+      for(let i=0;i<SATS.length;i++){const sat=circularState(P.alt,P.inc,SATS[i].raan,SATS[i].phase,[t])[0];
+        if(elevDeg(sat,latlonECI(la,lo,t))>=10)cnt++;}
+      if(cnt>0){cov++;gap=0;}else{gap++;mg=Math.max(mg,gap);}
+      nvAcc+=cnt;}
+    covSum+=cov/nT; nvSum+=nvAcc/nT; worstGap=Math.max(worstGap,mg*dt/60);}
+  return {cov:covSum/np, nview:nvSum/np, gap:worstGap};
+}
+function updateRegion(){const m=regionCoverage();
+  document.getElementById('rm-cov').textContent=(m.cov*100).toFixed(0)+'%';
+  document.getElementById('rm-nview').textContent=m.nview.toFixed(1);
+  document.getElementById('rm-gap').textContent=m.gap.toFixed(0);
+  // optimal inclination heuristic: matches region latitude (from precomputed study)
+  const optInc = Math.round(Math.min(87, Math.abs(RP.lat)+20));
+  document.getElementById('rm-best').textContent=optInc+'\u00b0';
+}
+function bindR(id,key,fmt){const el=document.getElementById(id),v=document.getElementById(id+'-v');
+  el.oninput=()=>{RP[key]=+el.value; if(v)v.innerHTML=fmt(+el.value); updateRegion();};}
+bindR('rlat','lat',v=>v+'\u00b0');bindR('rlon','lon',v=>v+'\u00b0');bindR('rsize','size',v=>v+'\u00b0');
+document.getElementById('optimize').onclick=()=>{
+  // pick the precomputed region whose latitude is closest, apply its best config
+  const recs=RS.regions; let best=null,bd=1e9;
+  for(const k in recs){const b=recs[k].box.lat; const c=(b[0]+b[1])/2;
+    if(Math.abs(c-RP.lat)<bd){bd=Math.abs(c-RP.lat);best=recs[k].top[0];}}
+  // also derive optimal inclination = region latitude + margin (general principle)
+  const optInc=Math.max(40,Math.min(87,Math.round(Math.abs(RP.lat)+20)));
+  P.inc=optInc; P.alt=1200;
+  document.getElementById('inc').value=optInc;document.getElementById('inc-v').textContent=optInc+'\u00b0';
+  document.getElementById('alt').value=1200;document.getElementById('alt-v').textContent='1200 km';
+  recompute(); updateRegion();
+  document.getElementById('opt-note').innerHTML=
+    'Optimized: inclination set to ~'+optInc+'\u00b0 (region latitude + margin) at 1200 km. '+
+    '<b>Key principle:</b> a Walker constellation dwells longest near its inclination latitude, so the optimal inclination tracks the target region\u2019s latitude \u2014 not the highest inclination. High-inclination (81\u00b0+) shells concentrate dwell over the poles and under-serve mid-latitude regions.';
+};
+// ---- stereo-feasibility vs size chart ----
+(function(){const c=document.getElementById('stereo'),x=c.getContext('2d');
+  function fitc(cv){cv.width=cv.getBoundingClientRect().width*devicePixelRatio;cv.height=cv.height*devicePixelRatio;}
+  fitc(c);const D=RS.stereo_vs_size,W=c.width,H=c.height,pad=34*devicePixelRatio;
+  const X=i=>pad+(W-2*pad)*i/(D.length-1),Y=v=>H-pad-(H-2*pad)*v;
+  x.strokeStyle='#243246';x.lineWidth=1*devicePixelRatio;
+  x.beginPath();x.moveTo(pad,Y(0));x.lineTo(W-pad,Y(0));x.stroke();
+  [[d=>d.rrdi_cov,'#4db4e6'],[d=>d.stereo_feas,'#c87bff']].forEach(([f,col])=>{
+    x.strokeStyle=col;x.lineWidth=2.2*devicePixelRatio;x.beginPath();
+    D.forEach((d,i)=>{i?x.lineTo(X(i),Y(f(d))):x.moveTo(X(i),Y(f(d)));});x.stroke();
+    D.forEach((d,i)=>{x.fillStyle=col;x.beginPath();x.arc(X(i),Y(f(d)),3*devicePixelRatio,0,7);x.fill();});});
+  x.fillStyle='#8295a8';x.font=`${10*devicePixelRatio}px sans-serif`;
+  D.forEach((d,i)=>{x.fillText(d.n_sat+' sat',X(i)-8*devicePixelRatio,H-pad+14*devicePixelRatio);});
+  x.fillText('100%',2*devicePixelRatio,Y(1)+4*devicePixelRatio);x.fillText('0%',6*devicePixelRatio,Y(0)+4*devicePixelRatio);
+  document.getElementById('stereo-note').innerHTML=
+    'For this engagement: RRDI custody saturates near 100% by ~48 sats, but stereo-feasible geometry climbs slowly (0% &rarr; 13% &rarr; 32% &rarr; 53% for 24&rarr;96 sats). Slender-vs-slender discrimination is a constellation-stressing requirement well beyond passive custody.';
+})();
+updateRegion();
+</script></body></html>

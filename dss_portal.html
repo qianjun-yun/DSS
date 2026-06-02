@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DSS 判别仿真平台 — 统一门户</title>
+<style>
+  :root{--bg:#0a0e14;--panel:#121822;--panel2:#0e131c;--ink:#d7e0ea;--muted:#8295a8;
+    --line:#1e2a38;--accent:#4db4e6;--good:#37c46a;--warn:#e0a33a;--bad:#d8504a;--rv:#e0563f;}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif}
+  header{padding:28px 32px 18px;border-bottom:1px solid var(--line);
+    background:linear-gradient(180deg,#0e1622,#0a0e14)}
+  h1{font-size:22px;margin:0 0 4px;font-weight:680;letter-spacing:.3px}
+  .tag{color:var(--accent);font-weight:600}
+  .sub{color:var(--muted);font-size:12.5px;max-width:900px}
+  .mode{display:flex;gap:10px;align-items:center;margin-top:14px;flex-wrap:wrap}
+  .pill{font-size:11px;padding:3px 10px;border-radius:11px;font-weight:600;border:1px solid var(--line)}
+  .pill-live{background:rgba(55,196,106,.16);color:var(--good);border-color:var(--good)}
+  .pill-embed{background:rgba(130,149,168,.14);color:var(--muted)}
+  .banner{margin:18px 32px 0;padding:12px 16px;border-radius:8px;font-size:12.5px;
+    background:rgba(77,180,230,.08);border:1px solid var(--line);color:var(--muted)}
+  .banner b{color:var(--ink)}
+  .banner code{background:#0e131c;border:1px solid var(--line);border-radius:4px;
+    padding:1px 6px;color:var(--accent);font-size:12px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));
+    gap:16px;padding:22px 32px 8px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;
+    padding:18px 18px 16px;text-decoration:none;color:inherit;display:flex;
+    flex-direction:column;gap:9px;transition:border-color .15s,transform .15s}
+  .card:hover{border-color:var(--accent);transform:translateY(-2px)}
+  .card .ic{font-size:22px;line-height:1}
+  .card h2{font-size:15px;margin:0;font-weight:640}
+  .card .desc{color:var(--muted);font-size:12.5px;flex:1}
+  .card .phys{font-size:11.5px;color:var(--ink);background:var(--panel2);
+    border-left:2px solid var(--accent);padding:6px 9px;border-radius:0 5px 5px 0}
+  .card .stat{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--muted);
+    border-top:1px solid var(--line);padding-top:9px;margin-top:2px}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
+  .dot.live{background:var(--good)}
+  .foot{padding:14px 32px 30px;color:var(--muted);font-size:11.5px;
+    border-top:1px solid var(--line);margin-top:14px}
+  .foot b{color:var(--ink)}
+</style></head><body>
+<header>
+  <h1>DSS 判别建模仿真平台 · <span class="tag">统一门户</span></h1>
+  <div class="sub">天基中段判别端到端仿真：从发射点经纬度 → 弹道 → 卫星轨道几何 → 目标簇释放 →
+    被动红外焦平面成像 → RRDI 指示链判别 → 多 dL-无关判据分层抗简并判别 → 星座设计。
+    点击任一卡片进入对应仪表盘。</div>
+  <div class="mode">
+    <span class="pill" id="mode-pill">检测运行模式…</span>
+    <span class="sub" id="mode-text"></span>
+  </div>
+</header>
+
+<div class="banner" id="howto">
+  <b>两种打开方式：</b>
+  ① <b>直接双击</b>任一仪表盘 HTML —— 零配置，用内嵌快照数据，断网可用；
+  ② <b>实时模式</b>：先运行 <code>python serve.py</code>（自动起本地服务器并打开浏览器），
+  之后重跑任意 <code>run_*.py</code> 脚本，仪表盘会在角落提示"有新数据"，点击即加载最新计算结果。
+  本门户若通过 <code>serve.py</code> 打开，下方各卡片会显示对应数据集的实时状态。
+</div>
+
+<div class="grid" id="grid"></div>
+
+<section id="lab" style="padding:8px 32px 0">
+  <h2 style="font-size:17px;margin:18px 0 4px;font-weight:660">🧪 自定义实验</h2>
+  <div class="sub" style="margin-bottom:12px">选择一个仿真，调整参数后点击运行；计算在后台进行，页面实时显示进度，完成后可一键加载结果到对应仪表盘。<b>此功能需通过 <code style="background:#0e131c;border:1px solid var(--line);border-radius:4px;padding:1px 6px;color:var(--accent)">serve.py</code> 启动</b>（直接双击门户无法触发后台计算）。</div>
+  <div id="lab-disabled" style="display:none;padding:12px 16px;border-radius:8px;background:rgba(224,163,58,.1);border:1px solid var(--warn);color:var(--warn);font-size:12.5px">
+    当前为直接打开模式，无法启动后台计算。请运行 <b>python serve.py</b> 后通过 http://localhost:8000/dss_portal.html 访问以启用自定义实验。
+  </div>
+  <div id="lab-ui" style="display:none">
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px" id="lab-tabs"></div>
+    <div class="card" style="cursor:default;max-width:760px">
+      <div id="lab-params"></div>
+      <div style="display:flex;align-items:center;gap:14px;margin-top:14px;flex-wrap:wrap">
+        <button id="lab-run" style="background:var(--accent);color:#06121c;border:none;border-radius:6px;padding:9px 20px;font-weight:660;cursor:pointer;font-size:13px">▶ 运行仿真</button>
+        <button id="lab-reset" style="background:#1b2735;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:9px 16px;cursor:pointer;font-size:13px">恢复默认</button>
+        <div style="flex:1;min-width:200px">
+          <div style="height:8px;background:var(--panel2);border-radius:5px;overflow:hidden;border:1px solid var(--line)">
+            <div id="lab-bar" style="height:100%;width:0%;background:var(--accent);transition:width .25s"></div>
+          </div>
+          <div class="sub" id="lab-status" style="margin-top:4px">就绪</div>
+        </div>
+      </div>
+      <div id="lab-result" style="display:none;margin-top:12px;padding:10px 14px;border-radius:7px;background:rgba(55,196,106,.1);border:1px solid var(--good);font-size:12.5px"></div>
+    </div>
+  </div>
+</section>
+
+<section id="notebook" style="padding:8px 32px 0">
+  <h2 style="font-size:17px;margin:18px 0 4px;font-weight:660">📒 实验记录本</h2>
+  <div class="sub" style="margin-bottom:12px">每次运行自动存档（参数 + 关键结果，保存在本浏览器，跨会话保留）。可勾选两条并排对比，或导出/导入为 JSON 文件以长期保存与交流。</div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+    <button id="nb-compare" style="background:#1b2735;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 14px;cursor:pointer;font-size:12.5px">并排对比所选</button>
+    <button id="nb-export" style="background:#1b2735;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 14px;cursor:pointer;font-size:12.5px">导出全部 (JSON)</button>
+    <label style="background:#1b2735;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 14px;cursor:pointer;font-size:12.5px">导入 JSON<input type="file" id="nb-import" accept=".json" style="display:none"></label>
+    <button id="nb-clear" style="background:#1b2735;color:var(--bad);border:1px solid var(--line);border-radius:6px;padding:7px 14px;cursor:pointer;font-size:12.5px">清空记录</button>
+  </div>
+  <div id="nb-list"></div>
+  <div id="nb-compare-box" style="display:none;margin-top:14px"></div>
+</section>
+
+<div class="foot">
+  <b>五个仪表盘共享统一机制</b>：悬浮播放控件、自适应步长（探测窗口内 1 秒细化）、
+  fetch + 内嵌兜底双模式、运算/显示异步交接（原子写 + 完成标志位 + 不打扰刷新提示）。<br>
+  全部参数为规范化/调研锚定的通用值，非装备真值；本平台为防御方传感器判别能力分析。
+</div>
+
+<script>
+const CARDS=[
+  {file:"dss_slice_dashboard.html", ds:"slice", ic:"🛰️", title:"单目标端到端切片",
+   desc:"一个目标从卫星视角的完整探测链：弹道→轨道几何→被动 LWIR 辐射→焦平面 PSF 成像→分类。最适合第一次了解整条链路。",
+   phys:"被动链路 R⁻²；远距离过顶时 SNR 接近门限，检测变勉强。"},
+  {file:"dss_cluster_dashboard.html", ds:"cluster", ic:"🎯", title:"多目标簇交战",
+   desc:"真弹头 + 4 个诱饵释放后散开。焦平面双色（MWIR/LWIR）成像随时间线联动，含表观温度反演。",
+   phys:"远距离目标融合成 blob、近距离才分辨；热控复制体的双色测温与 RV 相同。"},
+  {file:"dss_rrdi_dashboard.html", ds:"rrdi", ic:"📡", title:"RRDI 指示链判别",
+   desc:"被动给候选→RRDI 逐目标照射测惯量→与被动热融合裁决。含 dL-无关判据矩阵（包络/立体/弥散/多色）。",
+   phys:"RRDI 是末段确认（R⁻⁴ 短窗口）：窗口内 100%，全程 18%；真 RV 不被任何判据标记。"},
+  {file:"dss_full_engagement_dashboard.html", ds:"full", ic:"🔥", title:"全程两星交战",
+   desc:"从助推点火到中段：预警星靠羽焰探测（橙），burnout 交接，DSS 星接管中段判别（蓝）。",
+   phys:"羽焰 MWIR 探测 SNR 10¹¹–10¹³；助推探测与中段判别是不同传感器/几何任务，故需两星。"},
+  {file:"dss_constellation_designer.html", ds:null, ic:"🌐", title:"交互式星座设计器",
+   desc:"拖滑块设计 Walker 星座，实时看覆盖；含地面区域访问优化与立体判别可行性曲线。",
+   phys:"最优倾角追随目标区域纬度（非越高越好）；立体判别需≥3 星宽 3D 张成，远比被动 custody 苛刻。"},
+  {file:"dss_geometry_lab.html", ds:null, ic:"🔬", title:"几何真相 ↔ 传感器观测对照",
+   desc:"同一目标的真实投影切面、被动艾里光斑、RRDI 距离-多普勒像三联对照，可拖动观察角/自转/距离实时探索。",
+   phys:"被动衍射主导→形状信息丢失；RRDI 展布随几何长度与自转变化→保留判别信息。直观看见判别物理的本质。"},
+];
+
+function fmtAge(ts){const s=(Date.now()/1000-ts);
+  if(s<60)return Math.round(s)+" 秒前"; if(s<3600)return Math.round(s/60)+" 分钟前";
+  if(s<86400)return Math.round(s/3600)+" 小时前"; return Math.round(s/86400)+" 天前";}
+
+function render(status){
+  const live = !!status;
+  const pill=document.getElementById('mode-pill'), mt=document.getElementById('mode-text');
+  if(live){pill.className="pill pill-live";pill.textContent="● 实时模式 (serve.py)";
+    mt.textContent="各仪表盘读取最新计算数据；重跑 run_*.py 后会提示加载。";}
+  else{pill.className="pill pill-embed";pill.textContent="○ 直接打开模式";
+    mt.textContent="使用内嵌快照数据（如需实时数据，请用 serve.py 启动）。";}
+  const g=document.getElementById('grid'); g.innerHTML="";
+  CARDS.forEach(c=>{
+    const a=document.createElement('a'); a.className="card"; a.href=c.file;
+    let statHtml='';
+    if(c.ds){
+      const ds = live && status.datasets && status.datasets[c.ds];
+      if(ds) statHtml=`<span class="dot live"></span>实时数据 · ${ds.n_steps} 步 · 更新于 ${fmtAge(ds.timestamp)}`;
+      else statHtml=`<span class="dot"></span>${live?'暂无该数据集':'内嵌快照'}`;
+    } else {
+      statHtml=`<span class="dot"></span>交互式（无需预计算数据）`;
+    }
+    a.innerHTML=`<div class="ic">${c.ic}</div><h2>${c.title}</h2>`+
+      `<div class="desc">${c.desc}</div>`+
+      `<div class="phys">${c.phys}</div>`+
+      `<div class="stat">${statHtml}</div>`;
+    g.appendChild(a);
+  });
+}
+
+// detect live mode by trying to fetch status.json (only reachable via serve.py)
+fetch('status.json?ts='+Date.now())
+  .then(r=>{if(!r.ok)throw 0;return r.json();})
+  .then(st=>{render(st); initLab(true);})
+  .catch(()=>{render(null); initLab(false);});
+
+// ---------------- 自定义实验面板 (step 2) ----------------
+let LAB={jobs:null, cur:null, vals:{}, polling:null};
+function initLab(live){
+  const dis=document.getElementById('lab-disabled'), ui=document.getElementById('lab-ui');
+  if(!live){dis.style.display='block'; ui.style.display='none'; return;}
+  // live mode: fetch job registry from the compute service
+  fetch('/api/jobs').then(r=>{if(!r.ok)throw 0;return r.json();})
+   .then(j=>{LAB.jobs=j.jobs; dis.style.display='none'; ui.style.display='block'; buildTabs();})
+   .catch(()=>{dis.style.display='block'; ui.style.display='none';});
+}
+function buildTabs(){
+  const tabs=document.getElementById('lab-tabs'); tabs.innerHTML='';
+  Object.keys(LAB.jobs).forEach((jid,i)=>{
+    const b=document.createElement('button'); const j=LAB.jobs[jid];
+    b.textContent=j.label; b.dataset.jid=jid;
+    b.style.cssText='background:#1b2735;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 13px;cursor:pointer;font-size:12.5px';
+    b.onclick=()=>selectJob(jid);
+    tabs.appendChild(b);
+    if(i===0) setTimeout(()=>selectJob(jid),0);
+  });
+}
+function selectJob(jid){
+  LAB.cur=jid; LAB.vals={};
+  document.querySelectorAll('#lab-tabs button').forEach(b=>{
+    const on=b.dataset.jid===jid;
+    b.style.borderColor=on?'var(--accent)':'var(--line)';
+    b.style.color=on?'var(--accent)':'var(--ink)';});
+  const pj=LAB.jobs[jid], box=document.getElementById('lab-params'); box.innerHTML='';
+  pj.params.forEach(p=>{
+    LAB.vals[p.name]=p.default;
+    const row=document.createElement('div');
+    row.style.cssText='margin-bottom:13px;padding-bottom:11px;border-bottom:1px solid var(--line)';
+    let ctrl='';
+    if(p.type==='choice'){
+      ctrl=`<select data-p="${p.name}" style="background:#0e131c;color:var(--ink);border:1px solid var(--line);border-radius:5px;padding:5px 9px;font-size:13px">`+
+        p.choices.map(c=>`<option ${c===p.default?'selected':''}>${c}</option>`).join('')+`</select>`;
+    } else if(p.type==='bool'){
+      ctrl=`<label style="cursor:pointer"><input type="checkbox" data-p="${p.name}" ${p.default?'checked':''}> 启用</label>`;
+    } else { // float
+      const step=(p.max-p.min)/100;
+      ctrl=`<input type="range" data-p="${p.name}" min="${p.min}" max="${p.max}" step="${step}" value="${p.default}" style="width:220px;vertical-align:middle;accent-color:var(--accent)">`+
+        `<span data-v="${p.name}" style="margin-left:10px;color:var(--accent);font-variant-numeric:tabular-nums">${fmtNum(p.default)}</span>`;
+    }
+    row.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;gap:12px">`+
+      `<b style="font-size:13px">${p.name}</b><div>${ctrl}</div></div>`+
+      `<div class="sub" style="margin-top:5px;font-size:11.5px">${p.note||''}</div>`;
+    box.appendChild(row);
+  });
+  box.querySelectorAll('[data-p]').forEach(el=>{
+    el.oninput=el.onchange=()=>{
+      const name=el.dataset.p;
+      if(el.type==='checkbox') LAB.vals[name]=el.checked;
+      else if(el.type==='range'){ LAB.vals[name]=parseFloat(el.value);
+        const span=box.querySelector(`[data-v="${name}"]`); if(span)span.textContent=fmtNum(el.value);}
+      else LAB.vals[name]=el.value;
+    };
+  });
+  document.getElementById('lab-result').style.display='none';
+  setStatus(0,'就绪');
+}
+function fmtNum(v){v=parseFloat(v);
+  if(Math.abs(v)>=1000) return (v/1000).toFixed(0)+'k';
+  return (v%1===0)?v.toFixed(0):v.toFixed(2);}
+function setStatus(pct,msg){document.getElementById('lab-bar').style.width=pct+'%';
+  document.getElementById('lab-status').textContent=msg;}
+document.getElementById('lab-reset').onclick=()=>{ if(LAB.cur) selectJob(LAB.cur); };
+document.getElementById('lab-run').onclick=()=>{
+  if(!LAB.cur) return;
+  const btn=document.getElementById('lab-run'); btn.disabled=true; btn.style.opacity=.6;
+  document.getElementById('lab-result').style.display='none';
+  setStatus(2,'提交任务…');
+  fetch('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({job:LAB.cur,params:LAB.vals})})
+   .then(r=>{ if(r.status===409){throw '已有任务在运行，请稍候';} if(!r.ok)throw '提交失败'; return r.json();})
+   .then(()=>{ pollProgress(); })
+   .catch(e=>{ setStatus(0,'错误：'+e); btn.disabled=false; btn.style.opacity=1; });
+};
+function pollProgress(){
+  if(LAB.polling) clearInterval(LAB.polling);
+  LAB.polling=setInterval(()=>{
+    fetch('/api/progress?ts='+Date.now()).then(r=>r.json()).then(p=>{
+      setStatus(p.pct||0, (p.msg||'')+' ('+(p.pct||0).toFixed(0)+'%)');
+      if(p.state==='done'||p.state==='error'){
+        clearInterval(LAB.polling); LAB.polling=null;
+        const btn=document.getElementById('lab-run'); btn.disabled=false; btn.style.opacity=1;
+        if(p.state==='error'){ setStatus(0,'计算出错：'+(p.error||'')); return; }
+        setStatus(100,'完成');
+        showResult(p.result);
+      }
+    }).catch(()=>{});
+  },800);
+}
+function showResult(res){
+  const box=document.getElementById('lab-result'); if(!res){box.style.display='none';return;}
+  const j=LAB.jobs[res.job]; const file=DATASET_FILE[res.dataset];
+  box.style.display='block';
+  box.innerHTML=`✓ <b>${j?j.label:res.job}</b> 完成：${res.n_steps} 步，${res.iso}。`+
+    (file?` <a href="${file}" style="color:var(--accent);font-weight:600">→ 打开对应仪表盘查看结果</a>`:'')+
+    `<div class="sub" style="margin-top:5px">参数：${JSON.stringify(res.params)}</div>`;
+  saveRecord(res);   // auto-archive into the experiment notebook
+}
+// ---------------- 实验记录本 (step 4) ----------------
+const NB_KEY='dss_lab_notebook_v1';
+function nbLoad(){try{return JSON.parse(localStorage.getItem(NB_KEY)||'[]');}catch(e){return [];}}
+function nbStore(arr){try{localStorage.setItem(NB_KEY,JSON.stringify(arr));}catch(e){}}
+function saveRecord(res){
+  const arr=nbLoad();
+  arr.unshift({id:Date.now(), job:res.job, dataset:res.dataset,
+    n_steps:res.n_steps, params:res.params, iso:res.iso});
+  if(arr.length>200) arr.length=200;
+  nbStore(arr); renderNotebook();
+}
+function renderNotebook(){
+  const arr=nbLoad(), list=document.getElementById('nb-list');
+  if(!arr.length){list.innerHTML='<div class="sub">暂无记录。运行一次自定义实验即可自动存档。</div>';return;}
+  let h='<table style="width:100%;border-collapse:collapse;font-size:12px">';
+  h+='<thead><tr style="color:var(--muted);text-align:left;font-size:10.5px;text-transform:uppercase">'+
+     '<th style="padding:5px 8px"><input type="checkbox" id="nb-all"></th><th style="padding:5px 8px">时间</th>'+
+     '<th style="padding:5px 8px">仿真</th><th style="padding:5px 8px">步数</th>'+
+     '<th style="padding:5px 8px">参数</th><th style="padding:5px 8px"></th></tr></thead><tbody>';
+  arr.forEach(r=>{
+    const label=(LAB.jobs&&LAB.jobs[r.job])?LAB.jobs[r.job].label:r.job;
+    h+=`<tr style="border-top:1px solid var(--line)">`+
+      `<td style="padding:5px 8px"><input type="checkbox" class="nb-sel" data-id="${r.id}"></td>`+
+      `<td style="padding:5px 8px;color:var(--muted)">${r.iso||''}</td>`+
+      `<td style="padding:5px 8px">${label}</td>`+
+      `<td style="padding:5px 8px;font-variant-numeric:tabular-nums">${r.n_steps}</td>`+
+      `<td style="padding:5px 8px;color:var(--muted)">${fmtParams(r.params)}</td>`+
+      `<td style="padding:5px 8px"><a href="#" data-del="${r.id}" style="color:var(--bad);text-decoration:none">删除</a></td>`+
+      `</tr>`;
+  });
+  h+='</tbody></table>';
+  list.innerHTML=h;
+  list.querySelectorAll('[data-del]').forEach(a=>a.onclick=e=>{e.preventDefault();
+    const id=+a.dataset.del; nbStore(nbLoad().filter(x=>x.id!==id)); renderNotebook();});
+  const all=document.getElementById('nb-all');
+  if(all)all.onclick=()=>list.querySelectorAll('.nb-sel').forEach(c=>c.checked=all.checked);
+}
+function fmtParams(p){if(!p)return '';
+  return Object.entries(p).filter(([k])=>k!=='n_steps')
+    .map(([k,v])=>`${k}=${typeof v==='number'&&Math.abs(v)>=1000?(v/1000)+'k':v}`).join(', ');}
+function nbSelected(){const ids=[...document.querySelectorAll('.nb-sel:checked')].map(c=>+c.dataset.id);
+  return nbLoad().filter(r=>ids.includes(r.id));}
+document.getElementById('nb-compare').onclick=()=>{
+  const sel=nbSelected(), box=document.getElementById('nb-compare-box');
+  if(sel.length<2){box.style.display='block';box.innerHTML='<div class="sub" style="color:var(--warn)">请勾选至少两条记录进行对比。</div>';return;}
+  // union of param keys
+  const keys=new Set(); sel.forEach(r=>Object.keys(r.params||{}).forEach(k=>{if(k!=='n_steps')keys.add(k);}));
+  let h='<div class="card" style="cursor:default"><h2 style="font-size:13px;margin:0 0 10px">并排对比</h2>'+
+    '<table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr style="color:var(--muted);font-size:10.5px;text-transform:uppercase">'+
+    '<th style="text-align:left;padding:5px 8px">字段</th>'+sel.map((r,i)=>`<th style="text-align:left;padding:5px 8px">实验 ${i+1}</th>`).join('')+'</tr></thead><tbody>';
+  const row=(name,vals)=>{
+    const diff=new Set(vals.map(String)).size>1;
+    return `<tr style="border-top:1px solid var(--line)"><td style="padding:5px 8px;color:var(--muted)">${name}</td>`+
+      vals.map(v=>`<td style="padding:5px 8px;${diff?'color:var(--accent);font-weight:600':''}">${v}</td>`).join('')+'</tr>';};
+  h+=row('时间',sel.map(r=>r.iso||''));
+  h+=row('仿真',sel.map(r=>(LAB.jobs&&LAB.jobs[r.job])?LAB.jobs[r.job].label:r.job));
+  h+=row('步数',sel.map(r=>r.n_steps));
+  keys.forEach(k=>h+=row(k,sel.map(r=>(r.params&&r.params[k]!==undefined)?r.params[k]:'—')));
+  h+='</tbody></table><div class="sub" style="margin-top:8px">蓝色高亮 = 该字段在所选实验间存在差异。</div></div>';
+  box.style.display='block'; box.innerHTML=h;
+};
+document.getElementById('nb-export').onclick=()=>{
+  const blob=new Blob([JSON.stringify(nbLoad(),null,1)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download='dss_experiment_notebook.json'; a.click(); URL.revokeObjectURL(a.href);
+};
+document.getElementById('nb-import').onchange=function(){
+  const f=this.files[0]; if(!f)return; const rd=new FileReader();
+  rd.onload=()=>{try{const imp=JSON.parse(rd.result); if(Array.isArray(imp)){
+    const cur=nbLoad(); const ids=new Set(cur.map(r=>r.id));
+    imp.forEach(r=>{if(!ids.has(r.id))cur.push(r);}); cur.sort((a,b)=>b.id-a.id);
+    nbStore(cur); renderNotebook();}}catch(e){alert('导入失败：JSON 格式错误');}};
+  rd.readAsText(f); this.value='';
+};
+document.getElementById('nb-clear').onclick=()=>{
+  if(confirm('确认清空所有实验记录？此操作不可撤销（可先导出备份）。')){nbStore([]);renderNotebook();
+    document.getElementById('nb-compare-box').style.display='none';}
+};
+renderNotebook();
+
+const DATASET_FILE={cluster:'dss_cluster_dashboard.html',rrdi:'dss_rrdi_dashboard.html',
+  slice:'dss_slice_dashboard.html',full:'dss_full_engagement_dashboard.html'};
+</script></body></html>

@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DSS — 几何真相 ↔ 传感器观测 对照</title>
+<style>
+  :root{--bg:#0a0e14;--panel:#121822;--panel2:#0e131c;--ink:#d7e0ea;--muted:#8295a8;
+    --line:#1e2a38;--accent:#4db4e6;--good:#37c46a;--warn:#e0a33a;--bad:#d8504a;--rv:#e0563f;}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:13px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif}
+  header{padding:16px 24px;border-bottom:1px solid var(--line)}
+  h1{font-size:17px;margin:0 0 3px;font-weight:660}
+  .sub{color:var(--muted);font-size:12px;max-width:1000px}
+  a.back{color:var(--accent);text-decoration:none;font-size:12px}
+  .controls{position:sticky;top:0;z-index:50;display:flex;gap:18px;flex-wrap:wrap;
+    align-items:flex-end;padding:12px 24px;background:rgba(14,19,28,.96);
+    backdrop-filter:blur(6px);border-bottom:1px solid var(--line);box-shadow:0 2px 12px rgba(0,0,0,.4)}
+  .ctl{display:flex;flex-direction:column;gap:3px}
+  .ctl label{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+  .ctl .v{color:var(--accent);font-weight:600;font-variant-numeric:tabular-nums}
+  input[type=range]{width:150px;accent-color:var(--accent)}
+  select{background:#0e131c;color:var(--ink);border:1px solid var(--line);border-radius:5px;padding:5px 9px;font-size:12.5px}
+  .views{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;padding:18px 24px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:14px}
+  .panel h2{font-size:12px;margin:0 0 3px;font-weight:640}
+  .panel .cap{color:var(--muted);font-size:11px;margin-bottom:9px;min-height:30px}
+  canvas{display:block;width:100%;background:var(--panel2);border-radius:6px}
+  .tag{display:inline-block;font-size:10px;padding:1px 7px;border-radius:9px;margin-left:6px;font-weight:600}
+  .t-truth{background:rgba(224,86,63,.16);color:var(--rv)}
+  .t-pass{background:rgba(224,163,58,.16);color:var(--warn)}
+  .t-act{background:rgba(77,180,230,.16);color:var(--accent)}
+  .readout{font-size:11px;color:var(--muted);margin-top:8px;font-variant-numeric:tabular-nums}
+  .readout b{color:var(--ink)}
+  .foot{padding:12px 24px 26px;color:var(--muted);font-size:11px;border-top:1px solid var(--line)}
+  .verdict{margin:0 24px 8px;padding:10px 14px;border-radius:8px;font-size:12.5px;
+    background:var(--panel2);border:1px solid var(--line)}
+  .verdict b{color:var(--ink)}
+</style></head><body>
+<header>
+  <a class="back" href="dss_portal.html">← 返回门户</a>
+  <h1>几何真相 ↔ 传感器观测 · 可调对照</h1>
+  <div class="sub">同一目标的<b>真实三维形状</b>（左），经被动红外退化成的<b>艾里光斑</b>（中），与 RRDI 测到的<b>距离-多普勒像</b>（右）。
+    拖动观察角度、目标自转、距离，实时看物理真相如何被各传感器"看见"——以及为什么细长 vs 球形可分、细长 vs 细长需靠 RRDI。
+    全部为前端解析计算（投影几何 / 艾里 PSF / 刚体微多普勒），非数值求解。</div>
+</header>
+
+<div class="controls">
+  <div class="ctl"><label>目标类型</label>
+    <select id="target">
+      <option value="rv">细长 RV（三轴）</option>
+      <option value="sphere">球形气球 (T1)</option>
+      <option value="slender_axi">细长轴对称复制体 (T3)</option>
+      <option value="cone">锥形复制体 (T2)</option>
+    </select></div>
+  <div class="ctl"><label>观察方位角 <span class="v" id="az-v">30°</span></label>
+    <input type="range" id="az" min="0" max="180" value="30"></div>
+  <div class="ctl"><label>观察俯仰角 <span class="v" id="el-v">20°</span></label>
+    <input type="range" id="el" min="-90" max="90" value="20"></div>
+  <div class="ctl"><label>自转轴倾角 <span class="v" id="spin-v">25°</span></label>
+    <input type="range" id="spin" min="0" max="90" value="25"></div>
+  <div class="ctl"><label>角速度 |ω| <span class="v" id="w-v">0.05</span> rad/s</label>
+    <input type="range" id="w" min="0" max="20" value="5"></div>
+  <div class="ctl"><label>斜距 <span class="v" id="R-v">1000</span> km</label>
+    <input type="range" id="R" min="400" max="2500" value="1000"></div>
+  <div class="ctl"><label>波段</label>
+    <select id="band"><option value="lwir">LWIR 10µm</option><option value="mwir">MWIR 4µm</option></select></div>
+</div>
+
+<div class="verdict" id="verdict"></div>
+
+<div class="views">
+  <div class="panel"><h2>① 几何真相<span class="tag t-truth">物理</span></h2>
+    <div class="cap">目标真实三维形状沿当前视线方向的<b>投影切面</b>。这是传感器"想知道"但无法直接得到的。</div>
+    <canvas id="c_truth" height="240"></canvas>
+    <div class="readout" id="r_truth"></div></div>
+  <div class="panel"><h2>② 被动红外成像<span class="tag t-pass">被动</span></h2>
+    <div class="cap">点源经望远镜衍射成的<b>艾里光斑</b>。空间分辨被衍射极限抹平——形状信息几乎全部丢失。</div>
+    <canvas id="c_pass" height="240"></canvas>
+    <div class="readout" id="r_pass"></div></div>
+  <div class="panel"><h2>③ RRDI 距离-多普勒像<span class="tag t-act">主动</span></h2>
+    <div class="cap">相干激光雷达测到的<b>距离×多普勒</b>分布。自转使散射中心展开成特征图样——保留了形状/惯量信息。</div>
+    <canvas id="c_act" height="240"></canvas>
+    <div class="readout" id="r_act"></div></div>
+</div>
+
+<div class="foot">
+  关键对照：被动艾里斑对所有点状目标几乎相同（衍射主导），无法分形状；RRDI 的距离-多普勒展布随目标的几何长度与自转直接变化，
+  这就是为什么 RRDI 能区分被动分不开的目标。细长 vs 球形：RRDI 展布差异显著；细长 vs 细长（轴对称复制体）：单视线下展布相似，
+  需多视线立体重建完整 |ω| 才能分（见星座设计器）。全部参数为规范化通用值，演示性可视化。
+</div>
+
+<script>
+// ---- canonical target geometries (semi-axes in m), survey-anchored ----
+const TARGETS={
+  rv:         {label:"细长 RV", a:0.30,b:0.30,c:1.10, eps:0.80, triaxial:true,  scatterers:7},
+  sphere:     {label:"球形气球", a:1.00,b:1.00,c:1.00, eps:0.05, triaxial:false, scatterers:6},
+  slender_axi:{label:"细长轴对称复制体", a:0.30,b:0.30,c:1.05, eps:0.80, triaxial:false, scatterers:7},
+  cone:       {label:"锥形复制体", a:0.28,b:0.28,c:0.95, eps:0.05, triaxial:false, scatterers:6, cone:true},
+};
+const DIFF={lwir:40.7e-6, mwir:16.3e-6};   // airy first null (rad) at D=0.3m
+const LAM={lwir:10e-6, mwir:4e-6};
+const P=(id)=>document.getElementById(id);
+const rad=d=>d*Math.PI/180;
+
+function vals(){return{
+  tgt:P('target').value, az:rad(+P('az').value), el:rad(+P('el').value),
+  spin:rad(+P('spin').value), w:(+P('w').value)/100.0, R:(+P('R').value)*1e3,
+  band:P('band').value };}
+
+// line of sight unit vector from az/el
+function losVec(az,el){return [Math.cos(el)*Math.cos(az), Math.cos(el)*Math.sin(az), Math.sin(el)];}
+
+// ---- ① geometry truth: projected cross-section ----
+function drawTruth(ctx,cv,T,v){
+  fit(cv); const W=cv.width,H=cv.height; ctx.clearRect(0,0,W,H);
+  const cx=W/2,cy=H/2, s=Math.min(W,H)/4.2;
+  // project ellipsoid silhouette: the projected outline of an ellipsoid is an
+  // ellipse; its apparent semi-axes depend on viewing direction. We approximate
+  // the silhouette by projecting the principal axes onto the image plane.
+  const n=losVec(v.az,v.el);
+  // image-plane basis (u,w) perpendicular to n
+  let up=[0,0,1]; if(Math.abs(n[2])>0.95)up=[1,0,0];
+  let u=cross(n,up); u=norm(u); let w=cross(n,u);
+  // apparent extent along u and w = sqrt(sum (axis·dir)^2 * semilen^2),
+  // with the body long-axis (c) tilted by the spin-axis inclination.
+  const semis=[T.a,T.b,T.c];
+  const bodyAxes=[[1,0,0],[0,Math.cos(v.spin),-Math.sin(v.spin)],[0,Math.sin(v.spin),Math.cos(v.spin)]];
+  let eu=0,ew=0;
+  for(let i=0;i<3;i++){eu+=Math.pow(dot(bodyAxes[i],u)*semis[i],2); ew+=Math.pow(dot(bodyAxes[i],w)*semis[i],2);}
+  eu=Math.sqrt(eu); ew=Math.sqrt(ew);
+  // draw filled ellipse (silhouette)
+  ctx.save();ctx.translate(cx,cy);
+  ctx.fillStyle='rgba(224,86,63,.25)';ctx.strokeStyle='var(--rv)';
+  ctx.strokeStyle='#e0563f';ctx.lineWidth=2*devicePixelRatio;
+  ctx.beginPath();ctx.ellipse(0,0,Math.max(eu*s,4),Math.max(ew*s,4),0,0,7);ctx.fill();ctx.stroke();
+  if(T.cone){ // overlay a cone hint
+    ctx.strokeStyle='rgba(224,86,63,.5)';ctx.beginPath();
+    ctx.moveTo(0,-ew*s);ctx.lineTo(-eu*s,ew*s);ctx.lineTo(eu*s,ew*s);ctx.closePath();ctx.stroke();
+  }
+  // axes ticks
+  ctx.restore();
+  const aspect=(Math.max(eu,ew)/Math.min(eu,ew));
+  P('r_truth').innerHTML=`投影外形：<b>${(eu*2).toFixed(2)} × ${(ew*2).toFixed(2)} m</b> ·`+
+    ` 视在长宽比 <b>${aspect.toFixed(2)}</b>${aspect>1.4?'（细长）':aspect<1.15?'（近圆）':'（中等）'}`;
+  return {eu,ew,aspect};
+}
+
+// ---- ② passive Airy disk ----
+function airyI(x){ // normalized Airy intensity, x = pi*D*theta/lambda style arg
+  if(Math.abs(x)<1e-6)return 1; const j1=besselJ1(x); return Math.pow(2*j1/x,2);}
+function besselJ1(x){ // series/asymptotic approx
+  const ax=Math.abs(x);
+  if(ax<8){const y=x*x;
+    const p1=x*(72362614232.0+y*(-7895059235.0+y*(242396853.1+y*(-2972611.439+y*(15704.48260+y*(-30.16036606))))));
+    const p2=144725228442.0+y*(2300535178.0+y*(18583304.74+y*(99447.43394+y*(376.9991397+y*1.0))));
+    return p1/p2;}
+  const z=8.0/ax,y=z*z,xx=ax-2.356194491;
+  const p1=1.0+y*(0.183105e-2+y*(-0.3516396496e-4+y*(0.2457520174e-5+y*(-0.240337019e-6))));
+  const p2=0.04687499995+y*(-0.2002690873e-3+y*(0.8449199096e-5+y*(-0.88228987e-6+y*0.105787412e-6)));
+  let ans=Math.sqrt(0.636619772/ax)*(Math.cos(xx)*p1-z*Math.sin(xx)*p2);
+  if(x<0)ans=-ans; return ans;}
+function drawPassive(ctx,cv,T,v){
+  fit(cv);const W=cv.width,H=cv.height;ctx.clearRect(0,0,W,H);
+  const dl=DIFF[v.band], lam=LAM[v.band];
+  // angular size of target vs diffraction: target subtends theta_t = size/R
+  const sizeApprox=2*Math.max(T.a,T.b,T.c); const theta_t=sizeApprox/v.R;
+  const cx=W/2,cy=H/2; const px=Math.min(W,H);
+  // render Airy pattern; scale so first null ~ 30% of canvas
+  const img=ctx.createImageData(W,H);
+  const scale=(2.5*dl)/(px*0.5); // rad per pixel approx for display
+  // emissivity & Planck-ish brightness factor (relative)
+  const Tk = T.eps>0.5?261:360; // cold RV-like vs warmer low-eps balloon (illustrative)
+  const bright=T.eps*(v.band==='mwir'? planckRel(Tk,4e-6):planckRel(Tk,10e-6));
+  let bmax=0;const buf=new Float32Array(W*H);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const dx=(x-cx),dy=(y-cy); const theta=Math.hypot(dx,dy)*scale;
+    const arg=Math.PI*0.30*theta/lam; // pi D theta/lambda, D=0.3
+    let I=airyI(arg)*bright;
+    buf[y*W+x]=I; if(I>bmax)bmax=I;}
+  for(let i=0;i<W*H;i++){const g=Math.pow(buf[i]/(bmax||1),0.5);
+    const col=v.band==='mwir'?[224,163,58]:[77,180,230];
+    img.data[i*4]=col[0]*g;img.data[i*4+1]=col[1]*g;img.data[i*4+2]=col[2]*g;img.data[i*4+3]=255;}
+  ctx.putImageData(img,0,0);
+  // diffraction ring annotation
+  ctx.strokeStyle='rgba(255,255,255,.25)';ctx.lineWidth=1*devicePixelRatio;
+  const rnull=(dl/scale);ctx.beginPath();ctx.arc(cx,cy,rnull,0,7);ctx.stroke();
+  ctx.fillStyle='#8295a8';ctx.font=`${10*devicePixelRatio}px sans-serif`;
+  ctx.fillText('衍射极限环',cx+rnull+4*devicePixelRatio,cy);
+  const resolved = theta_t > dl;
+  P('r_pass').innerHTML=`目标视张角 <b>${(theta_t*1e6).toFixed(2)} µrad</b> vs 衍射极限 <b>${(dl*1e6).toFixed(1)} µrad</b> → `+
+    (resolved?'<b style="color:var(--warn)">勉强可分辨</b>':'<b style="color:var(--bad)">不可分辨（点源）</b>')+
+    `；形状信息${resolved?'部分':'几乎全部'}丢失`;
+}
+function planckRel(T,lam){const h=6.626e-34,c=3e8,k=1.381e-23;
+  return 1/(Math.pow(lam,5)*(Math.exp(h*c/(lam*k*T))-1));}
+
+// ---- ③ RRDI range-Doppler image ----
+function drawRRDI(ctx,cv,T,v){
+  fit(cv);const W=cv.width,H=cv.height;ctx.clearRect(0,0,W,H);
+  // grid
+  ctx.strokeStyle='#16202c';ctx.lineWidth=1;
+  for(let g=1;g<4;g++){ctx.beginPath();ctx.moveTo(W*g/4,0);ctx.lineTo(W*g/4,H);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(0,H*g/4);ctx.lineTo(W,H*g/4);ctx.stroke();}
+  // axes labels
+  ctx.fillStyle='#54637a';ctx.font=`${10*devicePixelRatio}px sans-serif`;
+  ctx.fillText('多普勒 →',W-70*devicePixelRatio,H-8*devicePixelRatio);
+  ctx.save();ctx.translate(10*devicePixelRatio,60*devicePixelRatio);ctx.rotate(-Math.PI/2);
+  ctx.fillText('← 距离',0,0);ctx.restore();
+  // scatterer positions on the body (along axes), then rotate by spin & view
+  const n=losVec(v.az,v.el);
+  // spin axis tilted by spin angle in the x-z plane
+  const sx=Math.sin(v.spin),sz=Math.cos(v.spin); const spinAxis=[sx,0,sz];
+  // generate scatterers along body long axis (c) and a couple off-axis
+  const Ns=T.scatterers; const pts=[];
+  for(let i=0;i<Ns;i++){
+    const t=(i/(Ns-1)-0.5)*2; // -1..1 along long axis
+    pts.push([ (Math.random()*0.05+ (T.triaxial?0.04:0))*T.a, T.b*0.0, t*T.c]);
+  }
+  // angular velocity vector
+  const w=v.w; const omega=[spinAxis[0]*w,spinAxis[1]*w,spinAxis[2]*w];
+  // for each scatterer: range coord = projection along n; doppler ∝ (omega×r)·n
+  let rr=[],dd=[];
+  pts.forEach(r=>{
+    const rng=dot(r,n);
+    const vel=cross(omega,r); const dop=dot(vel,n);
+    rr.push(rng);dd.push(dop);});
+  const rmax=Math.max(0.01,...rr.map(Math.abs)), dmax=Math.max(1e-4,...dd.map(Math.abs));
+  const cx=W/2,cy=H/2, sxp=(W*0.40)/dmax, syp=(H*0.40)/rmax;
+  pts.forEach((r,i)=>{
+    const x=cx+dd[i]*sxp, y=cy-rr[i]*syp;
+    const g=ctx.createRadialGradient(x,y,0,x,y,9*devicePixelRatio);
+    g.addColorStop(0,'rgba(77,180,230,.95)');g.addColorStop(1,'rgba(77,180,230,0)');
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,9*devicePixelRatio,0,7);ctx.fill();});
+  // doppler spread metric
+  const dspread=(dmax*2); const rspread=(rmax*2);
+  P('r_act').innerHTML=`距离展布 <b>${rspread.toFixed(2)} m</b> · 多普勒展布 <b>${(dspread).toExponential(2)} (∝|ω|×L)</b>`+
+    `；自转${v.w>0.001?'使散射中心展开':'为零→退化为单点'}`;
+  return {rspread,dspread};
+}
+
+// ---- vector helpers ----
+function dot(a,b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];}
+function cross(a,b){return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];}
+function norm(a){const n=Math.hypot(a[0],a[1],a[2])||1;return [a[0]/n,a[1]/n,a[2]/n];}
+function fit(c){c.width=c.getBoundingClientRect().width*devicePixelRatio;c.height=c.height*devicePixelRatio;}
+
+const C={truth:[P('c_truth'),P('c_truth').getContext('2d')],
+         pass:[P('c_pass'),P('c_pass').getContext('2d')],
+         act:[P('c_act'),P('c_act').getContext('2d')]};
+function update(){
+  const v=vals(), T=TARGETS[v.tgt];
+  P('az-v').textContent=P('az').value+'°'; P('el-v').textContent=P('el').value+'°';
+  P('spin-v').textContent=P('spin').value+'°'; P('w-v').textContent=(v.w).toFixed(2);
+  P('R-v').textContent=P('R').value;
+  const gt=drawTruth(C.truth[1],C.truth[0],T,v);
+  drawPassive(C.pass[1],C.pass[0],T,v);
+  const rd=drawRRDI(C.act[1],C.act[0],T,v);
+  // verdict line tying the three together
+  const passFail='被动：<b style="color:var(--bad)">形状不可分</b>（衍射主导，所有点源近似相同）';
+  let actMsg;
+  if(gt.aspect>1.4) actMsg='RRDI：<b style="color:var(--good)">可识别为细长体</b>（距离/多普勒展布大）';
+  else if(gt.aspect<1.15) actMsg='RRDI：<b style="color:var(--good)">可识别为近球形</b>（展布小且各向同性）';
+  else actMsg='RRDI：展布中等';
+  P('verdict').innerHTML=`当前目标 <b>${T.label}</b> ｜ ${passFail} ｜ ${actMsg}`+
+    (v.tgt==='slender_axi'?' ｜ <b style="color:var(--warn)">注意：单视线下与细长 RV 的 RRDI 像相似，需多视线立体重建 |ω| 才能区分</b>':'');
+}
+document.querySelectorAll('input,select').forEach(el=>el.addEventListener('input',update));
+window.addEventListener('resize',update);
+update();
+</script></body></html>

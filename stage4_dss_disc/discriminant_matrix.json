@@ -1,0 +1,80 @@
+{
+ "thresholds": {
+  "env_slender": 0.1,
+  "stereo_triax": 0.03,
+  "disp_rv_gate": 1.0,
+  "mc_thresh": 0.02
+ },
+ "objects": [
+  {
+   "idx": 0,
+   "name": "Canonical RV",
+   "is_rv": true,
+   "env_mod": 33.9,
+   "env_std": 18.2,
+   "env_flag": false,
+   "stereo_mod": 4.52,
+   "stereo_flag": false,
+   "dispersion_km": 0.0,
+   "disp_flag": false,
+   "multicolor": 0.0,
+   "mc_flag": false
+  },
+  {
+   "idx": 1,
+   "name": "Tier-1 Balloon",
+   "is_rv": false,
+   "env_mod": 0.0,
+   "env_std": 0.0,
+   "env_flag": true,
+   "stereo_mod": 0.82,
+   "stereo_flag": true,
+   "dispersion_km": 17.69,
+   "disp_flag": true,
+   "multicolor": 0.0699,
+   "mc_flag": true
+  },
+  {
+   "idx": 2,
+   "name": "Tier-2 Shaped Balloon",
+   "is_rv": false,
+   "env_mod": 27.3,
+   "env_std": 22.9,
+   "env_flag": false,
+   "stereo_mod": 0.88,
+   "stereo_flag": true,
+   "dispersion_km": 10.61,
+   "disp_flag": true,
+   "multicolor": 0.0513,
+   "mc_flag": true
+  },
+  {
+   "idx": 3,
+   "name": "Tier-3 Thermal Replica",
+   "is_rv": false,
+   "env_mod": 27.4,
+   "env_std": 24.5,
+   "env_flag": false,
+   "stereo_mod": 0.88,
+   "stereo_flag": true,
+   "dispersion_km": 4.24,
+   "disp_flag": true,
+   "multicolor": 0.0373,
+   "mc_flag": true
+  },
+  {
+   "idx": 4,
+   "name": "Tier-4 Active Managed",
+   "is_rv": false,
+   "env_mod": 27.3,
+   "env_std": 23.8,
+   "env_flag": false,
+   "stereo_mod": 0.88,
+   "stereo_flag": true,
+   "dispersion_km": 1.41,
+   "disp_flag": true,
+   "multicolor": 0.0373,
+   "mc_flag": true
+  }
+ ]
+}
